@@ -1,0 +1,1 @@
+# atlassian-confluence-page-copy-history
