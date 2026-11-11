@@ -1,0 +1,23 @@
+modules:
+  confluence:spaceSettings:
+    - key: page-copy-history
+      resource: main
+      render: native
+      resolver:
+        function: resolver
+      title: Page Copy History
+      route: page-copy-history
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/app.tsx
+permissions:
+  scopes:
+    - read:space:confluence
+app:
+  id: ari:cloud:ecosystem::app/5469c872-9c94-4fe6-b621-9182e1aac258
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
