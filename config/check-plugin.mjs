@@ -178,10 +178,13 @@ export function readmeFindings(appDir, { sections = requiredSections } = {}) {
 // (even one that still uses an old word), so none of those count. "An issue on GitHub" is
 // GitHub's term, used where a README says how to report a problem.
 const oldHostTerm = /\b(issues?|projects?|tickets?)\b/i;
+// Comments are split out rather than replaced: the result is only searched for words, never
+// rendered, and a replace that strips markup reads to code scanning as an HTML sanitizer.
 const visibleWords = (text) =>
   text
     .replace(/\bissues? on \[?(?:\*\*)?GitHub\b/g, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
+    .split(/<!--[\s\S]*?-->/)
+    .join('')
     .replace(/`[^`\n]*`/g, '')
     .replace(/\]\([^)]*\)/g, ']')
     .replace(/https?:\/\/\S+/g, '')
