@@ -2,13 +2,94 @@
   "schemaVersion": 1,
   "features": [
     {
-      "id": "PCH-00",
-      "behavior": "The starter space settings page loads in the fixture space and its resolver reads the space as the signed-in administrator",
+      "id": "PC-01",
+      "behavior": "Copies made by the administrator and the member are recorded with each copier and shown newest first on the source's byline item, each copy names its source, and a page with nothing recorded says so",
       "suite": "tests/hosted/page-copy-history.features.spec.mjs",
-      "fixture": "The marked fixture space (forge-test prepare); no writes",
-      "assertion": "An independent API read finds the space; the page shows the heading and 'Ready.' with no error flag, and 'Check space access' answers that the administrator can read the space",
-      "cleanup": "persistent-read-only",
-      "lowerLevelTests": ["tests/boundary.test.mjs"]
+      "fixture": "Journaled source page in space A; two REST copies into A, one as the administrator and one as the member; an uncopied page; the member's saved session",
+      "assertion": "The member's history of the source holds exactly the two copies newest first with their copiers, titles and the space name read independently, and the 'Copies (2)' table shows both rows with links; the administrator's history of the member's copy names the source, the member and no source update; the uncopied page shows 'No copies recorded for this page yet.'",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/popup.test.mjs"]
+    },
+    {
+      "id": "PC-02",
+      "behavior": "A copy into another space is listed with that space, and names its source from there",
+      "suite": "tests/hosted/page-copy-history.features.spec.mjs",
+      "fixture": "Journaled source page in space A; one REST copy into space B",
+      "assertion": "An independent read puts the copy in B; the source's history lists it with B's name read independently, and the copy's history names the source",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/popup.test.mjs"]
+    },
+    {
+      "id": "PC-03",
+      "behavior": "Each page of a copied tree is recorded as a copy of its own source, with nothing grouping the tree's copies",
+      "suite": "tests/hosted/page-copy-history.features.spec.mjs",
+      "fixture": "Journaled tree in space A (root, two children, a grandchild) and a destination page in B; one hierarchy copy under it, every expected copy journaled by title first",
+      "assertion": "Independent reads show the copy keeps the tree's parents; the root's, a child's and the grandchild's histories each list exactly their own copy and no copies of copies; the child's copy names the child as its source and no original",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/popup.test.mjs"]
+    },
+    {
+      "id": "PC-04",
+      "behavior": "Generations: the source lists its direct copy and the copies of copies down to the third generation; a copy shows the original up to 3 steps back",
+      "suite": "tests/hosted/page-copy-history.features.spec.mjs",
+      "fixture": "Journaled source in A copied four times in a chain (A, B, A, A), as the administrator and the member; the restricted user's saved session",
+      "assertion": "The restricted user's history of the source holds exactly g1 under Copies and g3, g2 under Copies of copies with their sources, and both tables show those rows; g2's history names g1 and the original with a visible 'Original' line; g4's names g3 and g1 as the furthest original within 3 steps",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/popup.test.mjs"]
+    },
+    {
+      "id": "PC-05",
+      "behavior": "\"Source updated since copy\" shows beside \"Copied from\" on a copy once its source is edited after the copy, and not on the source's popup",
+      "suite": "tests/hosted/page-copy-history.features.spec.mjs",
+      "fixture": "Journaled source in A copied as the member, then edited through REST as the administrator",
+      "assertion": "Before the edit the copy's history has no source update; Confluence's own version time of the edit is after the recorded copy time; after it the member's history of the copy says the source was updated and shows the lozenge; the source's popup doesn't",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/popup.test.mjs"]
+    },
+    {
+      "id": "PC-06",
+      "behavior": "A source restricted after its copy shows nothing about itself to the member or the restricted user, while the administrator still sees it",
+      "suite": "tests/hosted/page-copy-history.features.spec.mjs",
+      "fixture": "Journaled source in A, copied by the administrator, then restricted to the administrator; the member's and the restricted user's saved sessions",
+      "assertion": "Confluence refuses the source to both and still shows them the copy; their history of the copy is exactly empty, the popup shows the empty message and not the source's title, and a direct history request for the source answers the public refusal with Try again and no table; the administrator still sees the source on the copy and the copy on the source",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/popup.test.mjs"]
+    },
+    {
+      "id": "PC-07",
+      "behavior": "A copy restricted after it was made is left out of its source's copies with every copy below it, and stops the line from below",
+      "suite": "tests/hosted/page-copy-history.features.spec.mjs",
+      "fixture": "Journaled source in A with two copies and a copy of one of them, all by the administrator; the copied copy later restricted to the administrator",
+      "assertion": "Before the restriction the administrator sees both copies and the copy of copy; after it, for the member and the restricted user, Confluence still shows the copy below, but the source's history holds only the open copy and no copies of copies, the 'Copies (1)' table has one row and the hidden title doesn't show, and the copy below shows no source and no original; the administrator still sees the whole line",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/popup.test.mjs"]
+    },
+    {
+      "id": "PC-08",
+      "behavior": "A trashed or purged source shows no \"Copied from\" line on its copy, the administrator included",
+      "suite": "tests/hosted/page-copy-history.features.spec.mjs",
+      "fixture": "Two journaled sources in A, each copied by the administrator; one then moved to the trash, the other purged",
+      "assertion": "Each copy first names its source; afterwards each copy's history has no source and no original and shows the empty message, and a direct history request for the trashed source answers the public refusal",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/popup.test.mjs"]
+    },
+    {
+      "id": "PC-09",
+      "behavior": "A page never published shows the 'works on published pages only' warning, not a failure, with no Try again",
+      "suite": "tests/hosted/page-copy-history.features.spec.mjs",
+      "fixture": "Journaled draft page in space A, created by the administrator through REST and never published",
+      "assertion": "The administrator opens the draft (Confluence shows its editor) and its byline item: the resolver answers exactly { unpublished: true }, the popup shows \"Copy history couldn't be loaded.\" with \"Copy history works on published pages only.\" and no Try again button",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/popup.test.mjs"]
+    },
+    {
+      "id": "PC-10",
+      "behavior": "In a personal space, copies are recorded and listed with the personal space's name; once the personal pages are private (restricted to their owner), nothing about them shows to anyone else, while the owner still sees the whole history",
+      "suite": "tests/hosted/page-copy-history.features.spec.mjs",
+      "fixture": "A journaled source page in the administrator's own personal space (verified as the API account's personal space, created by it; Confluence's own, unmarked, so only the run's marked pages are written there), copied by the administrator once into the personal space and once into space A; the source and its personal copy then restricted to the administrator",
+      "assertion": "While open, the member's history of the source lists both copies newest first with A's and the personal space's names read independently, and the shared copy names its source, and Confluence lets the member and the restricted user read both personal pages; after the restriction Confluence refuses both personal pages to the member and the restricted user and still shows them the shared copy, whose history is exactly empty with the empty message and no source title, and direct history requests for either personal page answer the public refusal; the administrator still sees both copies on the source and the source on the shared copy",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/popup.test.mjs"]
     }
   ]
 }

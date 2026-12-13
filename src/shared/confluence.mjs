@@ -1,55 +1,45 @@
 // Shared srcplugins file, synchronized across repositories.
 // @ts-check
-// Confluence reads use the invoking user; event payloads never establish viewer access.
+// Confluence reads use the invoking user; event payloads never establish viewer access. Where a
+// plugin has a space page, its trusted space context is in confluence-space.mjs.
+import { logOperational } from './logging.mjs';
+
 export class UserError extends Error {}
-const isRecord = /** @returns {value is Record<string, unknown>} */ (
-  /** @type {unknown} */ value,
-) => value !== null && typeof value === 'object' && !Array.isArray(value);
+/**
+ * Confluence refused the request (401, 403 or 404: it answers 404 for content the user can't
+ * see). Only this means "no access"; any other failure (throttling, an outage, a dropped
+ * connection) says nothing about access, so a caller checking access reports it as a failure.
+ */
+export class RefusedError extends UserError {}
 
-/** @param {unknown} context */
-export function spaceContext(context) {
-  const space = isRecord(context) && isRecord(context.extension) && context.extension.space;
-  if (
-    !isRecord(context) ||
-    typeof context.accountId !== 'string' ||
-    !context.accountId.trim() ||
-    !isRecord(space) ||
-    typeof space.id !== 'string' ||
-    !/^[1-9]\d*$/.test(space.id)
-  )
-    throw new UserError('Open this app in a Confluence space.');
-  return { accountId: context.accountId, spaceId: space.id };
-}
-
-/** @param {unknown} [payload] */
-export function requireEmptyPayload(payload = {}) {
-  if (!isRecord(payload) || Object.keys(payload).length)
-    throw new UserError('This operation does not accept custom inputs.');
-}
-
-/** @param {unknown} value @param {string} id */
-export function requireSpace(value, id) {
-  if (
-    !isRecord(value) ||
-    value.id !== id ||
-    typeof value.key !== 'string' ||
-    !value.key ||
-    typeof value.name !== 'string' ||
-    !value.name
-  )
-    throw new UserError('Confluence returned an invalid space.');
-  return { id, key: value.key, name: value.name };
+/**
+ * The error for a non-2xx Confluence response, read or write, with its user message. A refusal is
+ * about access and never worth retrying; throttling and outages are. A 429 also logs the fixed
+ * `confluence_throttled` line, so the vendor sees the quota run out.
+ * @param {number} status
+ * @param {string | null | undefined} retryAfter the response's Retry-After header
+ */
+export function confluenceFailure(status, retryAfter) {
+  if (status === 429) logOperational('confluence_throttled', {});
+  const message = failureMessage(status, retryAfter);
+  return [401, 403, 404].includes(status) ? new RefusedError(message) : new UserError(message);
 }
 
 /**
- * What a non-2xx response tells the user. A refusal (Confluence answers 404 for content the user
- * can't see) is about access and is never worth retrying; throttling and outages are.
  * @param {number} status
+ * @param {string | null | undefined} retryAfter
  */
-function failureMessage(status) {
+function failureMessage(status, retryAfter) {
   if ([401, 403, 404].includes(status))
-    return `Confluence refused the request (HTTP ${status}). Check your access to this space.`;
-  if (status === 429) return 'Confluence is busy (HTTP 429). Try again in a minute.';
+    return `Confluence refused the request (HTTP ${status}). Check your Confluence access.`;
+  if (status === 429) {
+    // Only Confluence's own Retry-After (whole seconds) names a wait: the app's quota can reset
+    // hourly, so no default time is promised.
+    const seconds = /^\d{1,6}$/.test(retryAfter ?? '') ? Number(retryAfter) : null;
+    if (seconds === null) return 'Confluence is busy (HTTP 429). Try again later.';
+    const minutes = Math.max(1, Math.ceil(seconds / 60));
+    return `Confluence is busy (HTTP 429). Try again in ${minutes === 1 ? '1 minute' : `${minutes} minutes`}.`;
+  }
   if (status >= 500) return `Confluence is unavailable (HTTP ${status}). Try again later.`;
   return `Confluence request failed (HTTP ${status}).`;
 }
@@ -71,7 +61,8 @@ export function confluenceReader(api) {
       if (error instanceof Error && error.name === 'NEEDS_AUTHENTICATION_ERR') throw error;
       throw new UserError('Confluence connection failed. Try again.');
     }
-    if (!response.ok) throw new UserError(failureMessage(response.status));
+    if (!response.ok)
+      throw confluenceFailure(response.status, response.headers?.get?.('Retry-After'));
     try {
       return await response.json();
     } catch {

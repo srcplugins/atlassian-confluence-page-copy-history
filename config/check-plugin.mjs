@@ -26,16 +26,33 @@ export function manifestFindings(source, nodeMajor) {
   for (const key of ['remotes', 'connectModules'])
     if (key in manifest) failures.push(`Unexpected ${key}; explicit architecture review required.`);
   if (manifest.app?.connect) failures.push('Unexpected Connect configuration.');
-  if (manifest.permissions?.external)
+  // Customer-managed egress alone is allowed (Forge standards): the manifest names no domain, and a
+  // site administrator approves each one in Atlassian's consent dialog. Any static domain list
+  // still needs explicit review.
+  const external = manifest.permissions?.external;
+  const customerManaged =
+    JSON.stringify(external) === JSON.stringify({ configurable: { enabled: true } });
+  if (external && !customerManaged)
     failures.push('External egress is outside the default profile.');
   if (manifest.providers?.auth) failures.push('External authentication needs explicit review.');
   if (manifest.app?.runtime?.name !== `nodejs${nodeMajor}.x`)
     failures.push(`Runtime must be nodejs${nodeMajor}.x to match .nvmrc.`);
-  // A paid app lets Forge skip background work for unlicensed sites (Forge standards).
+  // A paid app lets Forge skip background work for unlicensed sites, except the personal data
+  // report and retention cleanup, which run with or without a license (Forge standards).
+  const housekeeping = (type, key) =>
+    type === 'scheduledTrigger' && /-(privacy|cleanup)$/.test(String(key));
+  // User-based billing can't be undone after a production deploy, and it and editions need checks
+  // the shared license helper doesn't make (Forge standards).
+  if (manifest.app?.access?.userAccess)
+    failures.push('app.access.userAccess (user-based billing) needs an owner decision first.');
+  if (manifest.app?.licensing?.modes)
+    failures.push('app.licensing.modes (user-access) needs an owner decision first.');
+  if (manifest.app?.licensing?.editionsEnabled)
+    failures.push('app.licensing.editionsEnabled (editions) needs an owner decision first.');
   if (manifest.app?.licensing?.enabled === true)
     for (const type of ['trigger', 'scheduledTrigger'])
       for (const module of manifest.modules?.[type] ?? [])
-        if (module?.filter?.appIsLicensed !== true)
+        if (module?.filter?.appIsLicensed !== true && !housekeeping(type, module?.key))
           failures.push(
             `${type} ${module?.key} must set filter.appIsLicensed: true in a paid app.`,
           );
@@ -71,8 +88,10 @@ export function descriptionFindings(pkg) {
   return doubled ? [`package.json: description names "for ${doubled[1]}" twice`] : [];
 }
 
-// Supports the block-list scope convention only; other forms fail closed.
+// Supports the block-list scope convention only; other forms fail closed. A manifest with no
+// permissions block holds no scopes (Forge lint refuses an empty `scopes:`).
 export function manifestScopes(text) {
+  if (!/^permissions:/m.test(text)) return [];
   const permissions = text.match(/^permissions:\s*\n((?:[ \t]+[^\n]*\n|\n)*)/m)?.[1];
   const scopes = permissions?.match(/^ {2}scopes:\s*\n((?: {4}[^\n]*\n|\n)*)/m)?.[1];
   if (!scopes) throw Error('Use the documented permissions.scopes block-list convention.');
@@ -216,7 +235,7 @@ export function hostTermFindings(appDir) {
 // rename and remove outright, and reinstall owned sites. Shared files serve released plugins too,
 // so they are checked where they are maintained.
 const compatWording =
-  /\b(legacy|backwards?|compat(?:ible|ibility)?|migrat\w*|(?:older|installed|previous) (?:versions?|builds?|installs?)|predates|permanent (?:key|id))\b/i;
+  /\b(legacy|deprecated|backwards?|compat(?:ible|ibility)?|migrat\w*|(?:older|installed|previous) (?:versions?|builds?|installs?)|predates|permanent (?:key|id))\b/i;
 export function compatFindings(appDir) {
   const version = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8')).version ?? '0';
   if (Number(version.split('.')[0]) >= 1 || !existsSync(join(appDir, 'src'))) return [];
@@ -385,6 +404,58 @@ export function handlerFindings(appDir) {
   return findings;
 }
 
+// A paid app checks its license with the shared helper, and its tests drive its entry points
+// through every license state, so an entry point that skips the check or refuses a licensed site
+// fails. A copied check drifts, and one no test drives can refuse everyone unnoticed.
+export function licenseFindings(appDir) {
+  const manifest = parseDocument(readFileSync(join(appDir, 'manifest.yml'), 'utf8')).toJS();
+  if (manifest?.app?.licensing?.enabled !== true) return [];
+  const findings = [];
+  if (!existsSync(join(appDir, 'src/shared/license.mjs')))
+    findings.push(
+      'src/shared/license.mjs is missing: a paid app checks its license with the shared helper (plugins adopt <slug> src/shared/license.mjs)',
+    );
+  const tests = existsSync(join(appDir, 'tests'))
+    ? readdirSync(join(appDir, 'tests')).filter((name) => name.endsWith('.test.mjs'))
+    : [];
+  if (
+    !tests.some((name) =>
+      readFileSync(join(appDir, 'tests', name), 'utf8').includes('./support/license-states.mjs'),
+    )
+  )
+    findings.push(
+      'tests: no test drives the entry points through tests/support/license-states.mjs, which a paid app needs',
+    );
+  return [...findings, ...browserLicenseFindings(manifest)];
+}
+
+// A paid app with no backend checks its license in the browser, on the license Forge puts in its
+// context, and a viewer can bypass that. It is allowed only where a bypass unlocks nothing the
+// viewer couldn't already do with the product's own API as themselves: read scopes only, and no
+// app storage, egress, remote or external auth (owner, 2026-12-12).
+export function browserLicenseFindings(manifest) {
+  const modules = manifest?.modules ?? {};
+  if (Array.isArray(modules.function) && modules.function.length > 0) return [];
+  const permissions = manifest?.permissions ?? {};
+  const scopes = Array.isArray(permissions.scopes) ? permissions.scopes : [];
+  const findings = [];
+  const wider = scopes.filter((scope) => typeof scope !== 'string' || !scope.startsWith('read:'));
+  if (wider.length > 0)
+    findings.push(
+      `manifest: a paid app without a backend checks its license in the browser, so it holds read scopes only, not ${wider.join(', ')}; add a function that checks the license (Forge standards)`,
+    );
+  const reach = [
+    permissions.external && 'permissions.external',
+    manifest?.remotes && 'remotes',
+    manifest?.providers && 'providers',
+  ].filter(Boolean);
+  if (reach.length > 0)
+    findings.push(
+      `manifest: a paid app without a backend checks its license in the browser, so it reaches nothing beyond the product, not ${reach.join(', ')}; add a function that checks the license (Forge standards)`,
+    );
+  return findings;
+}
+
 export const nodeMajor = (directory) =>
   readFileSync(join(directory, '.nvmrc'), 'utf8').trim().split('.')[0];
 
@@ -501,6 +572,7 @@ export function pluginFindings(appDir, { release = false } = {}) {
     ...compatFindings(appDir),
     ...themeFindings(appDir),
     ...handlerFindings(appDir),
+    ...licenseFindings(appDir),
     ...bundleHostFindings(appDir),
     ...publicRepositoryFindings(appDir),
     ...changelogFindings(appDir),
@@ -518,6 +590,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (findings.length) process.exitCode = 1;
   else
     console.log(
-      `Manifest defaults and handlers, ${release ? 'release' : 'dependency'} pins, README structure, host terms, pre-release compatibility, theme rules, bundle hosts, public-repository rules and the CHANGELOG passed.`,
+      `Manifest defaults, handlers and license check, ${release ? 'release' : 'dependency'} pins, README structure, host terms, pre-release compatibility, theme rules, bundle hosts, public-repository rules and the CHANGELOG passed.`,
     );
 }

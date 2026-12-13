@@ -1,23 +1,81 @@
 modules:
-  confluence:spaceSettings:
-    - key: page-copy-history
+  confluence:contentBylineItem:
+    - key: page-copy-history-byline
       resource: main
       render: native
       resolver:
         function: resolver
-      title: Page Copy History
-      route: page-copy-history
+      title: Copy history
+      tooltip: Where this page was copied from, and its known copies
+      viewportSize: large
+  trigger:
+    - key: page-copy-history-events
+      function: copy-event
+      events:
+        - avi:confluence:copied:page
+      filter:
+        appIsLicensed: true
+  scheduledTrigger:
+    - key: page-copy-history-privacy
+      function: privacy-report
+      interval: week
   function:
     - key: resolver
       handler: index.handler
+    - key: copy-event
+      handler: index.copyEvent
+    - key: privacy-report
+      handler: index.privacyReport
+      timeoutSeconds: 900
 resources:
   - key: main
     path: src/app.tsx
 permissions:
   scopes:
+    - read:confluence-content.summary
+    - read:page:confluence
     - read:space:confluence
+    - report:personal-data
+    - storage:app
 app:
   id: ari:cloud:ecosystem::app/5469c872-9c94-4fe6-b621-9182e1aac258
   runtime:
     name: nodejs24.x
     memoryMB: 256
+  licensing:
+    enabled: true
+  storage:
+    entities:
+      - name: page-copy
+        attributes:
+          copyId:
+            type: string
+          sourceId:
+            type: string
+          at:
+            type: string
+          actor:
+            type: string
+        indexes:
+          - name: by-source
+            partition:
+              - sourceId
+            range:
+              - at
+          - name: by-actor
+            partition:
+              - actor
+            range:
+              - at
+      - name: account
+        attributes:
+          accountId:
+            type: string
+          since:
+            type: string
+          closed:
+            type: boolean
+        indexes:
+          - name: by-since
+            range:
+              - since

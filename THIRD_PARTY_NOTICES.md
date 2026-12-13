@@ -124,13 +124,15 @@ Production dependencies included in this app and its UI bundles.
 | @forge/auth | 1.0.0 | SEE LICENSE IN LICENSE.txt |
 | @forge/bridge | 7.0.0 | SEE LICENSE IN LICENSE.txt |
 | @forge/egress | 3.0.0 | SEE LICENSE IN LICENSE.txt |
+| @forge/events | 3.0.6 | SEE LICENSE IN LICENSE.txt |
 | @forge/i18n | 1.0.0 | SEE LICENSE IN LICENSE.txt |
 | @forge/i18n | 1.0.1 | SEE LICENSE IN LICENSE.txt |
+| @forge/kvs | 2.0.6 | SEE LICENSE IN LICENSE.txt |
 | @forge/manifest | 13.5.0 | SEE LICENSE IN LICENSE.txt |
 | @forge/manifest | 13.8.0 | SEE LICENSE IN LICENSE.txt |
 | @forge/react | 12.2.0 | SEE LICENSE IN LICENSE.txt |
 | @forge/resolver | 2.0.0 | SEE LICENSE IN LICENSE.txt |
-| @isaacs/nonrecursive-glob-match | 1.0.3 | BlueOak-1.0.0 |
+| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
 | @jridgewell/gen-mapping | 0.3.13 | MIT |
 | @jridgewell/resolve-uri | 3.1.2 | MIT |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
@@ -170,7 +172,7 @@ Production dependencies included in this app and its UI bundles.
 | css-box-model | 1.2.1 | MIT |
 | css-color-names | 0.0.4 | MIT |
 | css-select | 5.2.2 | BSD-2-Clause |
-| css-what | 6.2.2 | BSD-2-Clause |
+| css-what | 8.1.0 | BSD-2-Clause |
 | csstype | 3.2.3 | MIT |
 | date-fns | 2.30.0 | MIT |
 | debug | 4.4.3 | MIT |
@@ -196,7 +198,7 @@ Production dependencies included in this app and its UI bundles.
 | focus-lock | 1.3.6 | MIT |
 | focus-trap | 2.4.6 | MIT |
 | function-bind | 1.1.2 | MIT |
-| glob | 14.0.3 | BlueOak-1.0.0 |
+| glob | 14.0.7 | BlueOak-1.0.0 |
 | hasown | 2.0.4 | MIT |
 | headers-utils | 3.0.2 | MIT |
 | hoist-non-react-statics | 3.3.2 | BSD-3-Clause |
@@ -220,7 +222,7 @@ Production dependencies included in this app and its UI bundles.
 | memoize-one | 6.0.0 | MIT |
 | mime-db | 1.52.0 | MIT |
 | mime-types | 2.1.35 | MIT |
-| minimatch | 11.0.4 | BlueOak-1.0.0 |
+| minimatch | 11.0.10 | BlueOak-1.0.0 |
 | minipass | 7.1.3 | BlueOak-1.0.0 |
 | ms | 2.1.3 | MIT |
 | nth-check | 2.1.1 | BSD-2-Clause |
