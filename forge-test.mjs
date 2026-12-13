@@ -7,10 +7,15 @@ export const forge = ['node', 'config/forge.mjs'];
 /** The host product: doctor, prepare and install act on Confluence. */
 export const product = 'confluence';
 /**
- * What the hosted runs change, so other apps' runs can share the site: this app's installation
- * and the marked fixture space, which Label History also uses (so those two take turns).
+ * What the hosted runs change, so other apps' runs can share the site: this app's installation,
+ * the marked fixture space, which Label History also uses (so those two take turns), and the
+ * administrator's personal space, where PC-10 writes its marked pages.
  */
-export const leaseUses = ['app:page-copy-history', 'confluence:fixture-space'];
+export const leaseUses = [
+  'app:page-copy-history',
+  'confluence:fixture-space',
+  'confluence:admin-personal-space',
+];
 
 const step = (name, command, env = {}, more = {}) => ({ name, command, env, ...more });
 const prerequisite = (name, command) => step(name, command, {}, { prerequisite: true });
