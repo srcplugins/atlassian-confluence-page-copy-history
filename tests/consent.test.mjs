@@ -16,7 +16,7 @@
 //   exempt     { [functionKey or export]: 'why the contract does not apply' }: it makes no
 //              asUser request, or it may not let the error leave (an Automation action has no
 //              access prompt to show)
-//   excluded   { [functionKey or export]: 'known defect and its issue' }: a temporary exclusion;
+//   excluded   { [functionKey or export]: 'the known defect' }: a temporary exclusion;
 //              the function keeps its inputs and runs as a todo, so the defect stays visible
 // `answers` are the replies, in order, to the asUser requests before the failing one ({ status,
 // body }); without them each gets 200 with an empty object, which stops most paths early, so
