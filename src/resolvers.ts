@@ -24,8 +24,8 @@ export function registerResolvers({
   }) {
   const service = createService({ confluence: createConfluence(deps), store: createStore(deps) });
   const resolver = new Resolver();
-  // The page is read as the viewer before its history is returned, so the page ID from the
-  // byline's context is never trusted on its own.
+  // The page ID comes from the byline's payload, so the service checks it is numeric and reads
+  // the page as the viewer before returning its history: the ID is never trusted on its own.
   resolver.define('history', (request: ResolverRequest) =>
     resolveSafely(
       () => {

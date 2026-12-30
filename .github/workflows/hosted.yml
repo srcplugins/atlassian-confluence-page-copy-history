@@ -86,7 +86,7 @@ jobs:
   scope:
     name: Changes
     if: github.event_name == 'push'
-    runs-on: ${{ github.event.repository.private && 'px-0' || 'ubuntu-24.04' }}
+    runs-on: ${{ github.event.repository.private && 'ci' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     outputs:
       version_only: ${{ steps.scope.outputs.version_only }}
@@ -180,13 +180,13 @@ jobs:
           fi
           echo "passed_locally=$local" >> "$GITHUB_OUTPUT"
 
-  # A new plugin's pushes come before its acceptance environment is filled (onboard's hand-off to
-  # sunny): a push then skips the suite with a notice instead of failing on the missing
+  # A new plugin's pushes come before its acceptance environment is filled (a later
+  # setup step): a push then skips the suite with a notice instead of failing on the missing
   # configuration. Only pushes: a pull request, Publish or a manual run still fails without it.
   ready:
     name: Acceptance environment
     if: github.event_name == 'push'
-    runs-on: ${{ github.event.repository.private && 'px-0' || 'ubuntu-24.04' }}
+    runs-on: ${{ github.event.repository.private && 'ci' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     environment: acceptance
     outputs:
@@ -201,7 +201,7 @@ jobs:
             echo "filled=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          note="The acceptance environment has no FORGE_TEST_CONFIG yet, so this push runs no hosted suite. Fill it from sunny (forge-test config, then forge-test secrets --repo $GITHUB_REPOSITORY --env acceptance); the next push runs the suite."
+          note="The acceptance environment has no FORGE_TEST_CONFIG yet, so this push runs no hosted suite. Fill it from the development machine (forge-test config, then forge-test secrets --repo $GITHUB_REPOSITORY --env acceptance); the next push runs the suite."
           echo "::notice::$note"
           echo "$note" >> "$GITHUB_STEP_SUMMARY"
           echo "filled=false" >> "$GITHUB_OUTPUT"
@@ -219,7 +219,7 @@ jobs:
       needs.scope.outputs.has_suite != 'false' && needs.scope.outputs.passed_locally != 'true' &&
       needs.scope.outputs.hosted_none != 'true' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event.repository.private && 'px-0' || 'ubuntu-24.04' }}
+    runs-on: ${{ github.event.repository.private && 'ci' || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: Say what this run waits for
@@ -262,9 +262,9 @@ jobs:
       needs.scope.outputs.has_suite != 'false' && needs.scope.outputs.passed_locally != 'true' &&
       needs.scope.outputs.hosted_none != 'true' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    # The self-hosted px-0 runners while the repository is private; GitHub-hosted once it is
+    # The self-hosted `ci-chrome` pool while the repository is private; GitHub-hosted once it is
     # public and for Publish's release suite.
-    runs-on: ${{ github.event.repository.private && !inputs.deploy_tag && 'px-0' || 'ubuntu-24.04' }}
+    runs-on: ${{ github.event.repository.private && !inputs.deploy_tag && 'ci-chrome' || 'ubuntu-24.04' }}
     timeout-minutes: 180
     environment: acceptance
     # Queued, never cancelled: a started run must finish its own cleanup.
@@ -556,10 +556,20 @@ jobs:
           name: hosted-state
           path: ${{ runner.temp }}/out/journals.tar.age
           retention-days: 90
+      # Evidence (screenshots and traces) helps debugging but decides nothing, so an upload that
+      # stalls doesn't turn a passed suite red; the summary says it's missing. The journals above
+      # stay fatal: cleanup needs them.
       - name: Save evidence (maintainers' keys only)
+        id: evidence
         if: always() && steps.state.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: hosted-evidence
           path: ${{ runner.temp }}/out/evidence.tar.age
           retention-days: 14
+      - name: Note a missing evidence upload
+        if: always() && steps.evidence.outcome == 'failure'
+        run: |
+          echo "::warning::The evidence upload failed; the suite's result stands, without its evidence artifact."
+          echo "Evidence not saved: the upload failed (the suite's result stands)." >> "$GITHUB_STEP_SUMMARY"

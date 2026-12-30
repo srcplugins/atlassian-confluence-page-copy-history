@@ -14,7 +14,7 @@ When you update a runbook, find the pages copied from it. On a copy, you can tra
 
 Works in global and personal spaces. History starts at installation and covers Confluence Cloud pages. Each page in a copied tree links to its own source. A **Make a copy** draft is recorded at publication. Source edits made while it was a draft can already trigger **Source updated since copy**.
 
-The website guide is in draft.
+For usage and troubleshooting, see the [website documentation](https://srcplugins.com/plugins/atlassian/page-copy-history-for-confluence/).
 
 ## Changes to Confluence
 
@@ -30,7 +30,7 @@ The app records copy events that Confluence sends it. A view restriction that ex
 | `read:page:confluence` | Read the titles, status and last update of the pages in a copy history, as you. |
 | `read:space:confluence` | Read the names of the spaces a page's copies are in, as you. |
 | `report:personal-data` | Report the stored account IDs to Atlassian each week, as its user privacy rules require, and learn which accounts were closed. |
-| `storage:app` | Store recorded copies. |
+| `storage:app` | Store recorded copies, including the account ID of the person who copied each page. |
 
 ## Data
 
@@ -48,6 +48,6 @@ For questions, bug reports, or feature requests, email **support@srcplugins.com*
 
 ## License
 
-Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+Licensed under the [Apache License 2.0](LICENSE.md).
 
 Third-party components and licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

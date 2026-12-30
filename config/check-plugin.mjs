@@ -1,7 +1,7 @@
 // Shared srcplugins file, synchronized across repositories.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative as relativePath, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseDocument } from 'yaml';
 
@@ -331,6 +331,19 @@ export const inertBundleHosts = new Set([
   'featureassets.org',
   'prodregistryv2.org',
   'cloudflare-dns.com',
+  // BPMN 2.0 XML namespaces (MODEL, DI, DC) written into diagrams; never fetched.
+  'www.omg.org',
+  // bpmn-js's watermark link, opened only when a user clicks it; its licence forbids changing it.
+  'bpmn.io',
+  // pdfkit's XMP metadata namespaces (xmp, dc, pdfaid) written into each PDF.
+  'ns.adobe.com',
+  'purl.org',
+  'www.aiim.org',
+  // Office Open XML namespaces written into each .xlsx.
+  'schemas.openxmlformats.org',
+  'schemas.microsoft.com',
+  // pdfkit's SASLprep error text links RFC 4013.
+  'tools.ietf.org',
 ]);
 
 /** Absolute URL hosts found in a built bundle that are not known to be inert. */
@@ -361,7 +374,7 @@ export function bundleHostFindings(appDir) {
     for (const file of walk(dir))
       for (const host of bundleHostFindingsIn(readFileSync(file, 'utf8')))
         findings.push(
-          `${file.slice(appDir.length + 1)}: unreviewed external host ${host} in the built bundle`,
+          `${relativePath(appDir, file)}: unreviewed external host ${host} in the built bundle`,
         );
   }
   return findings;

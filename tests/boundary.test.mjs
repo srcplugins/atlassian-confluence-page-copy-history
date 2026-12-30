@@ -390,7 +390,7 @@ test('a copy shows its source, who copied it and when, and whether the source ch
   }
 });
 
-test('a source edited between a Make-a-copy draft and its publish counts as updated since the copy (page-copy-history#mt4e)', async () => {
+test('a source edited between a Make-a-copy draft and its publish counts as updated since the copy', async () => {
   // The draft is made at T0 (the copy's createdAt), the source is edited at T1, and the draft is
   // published at T2, when the copy event fires and the record takes its time.
   const storage = memoryEntities();
