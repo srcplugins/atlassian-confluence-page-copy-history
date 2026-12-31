@@ -6,6 +6,8 @@
 
 When you update a runbook, find the pages copied from it. On a copy, you can trace it back to its source and see whether the source has changed.
 
+[Watch the demo](https://youtu.be/CSngs1oYwHs) · [Atlassian Marketplace](https://marketplace.atlassian.com/apps/19952377/page-copy-history-for-confluence) · [Website](https://srcplugins.com/plugins/atlassian/page-copy-history-for-confluence/)
+
 ## Features
 
 - **Find a page's copies.** Select **Copy history** under the page title. **Copies** lists direct copies by space, copier and date, newest first. **Copies of copies** follows them through the third generation.
